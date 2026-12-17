@@ -4,9 +4,11 @@ using System.Linq;
 using System.Text;
 using BepInEx;
 using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using EFT;
 using HarmonyLib;
-using SPT.Common.Http;
+using SPTushonka.Common.Http;
+using SPTushonka.Reflection.Il2Cpp;
 
 namespace RealisticInsuranceClient
 {
@@ -25,7 +27,7 @@ namespace RealisticInsuranceClient
     /// and there is no need to hook every drop.
     /// </summary>
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
-    public class RealisticInsurancePlugin : BaseUnityPlugin
+    public class RealisticInsurancePlugin : BasePlugin
     {
         // Deliberately identical to the server mod's ModGuid. The Forge checks
         // that both halves declare the registered GUID, and BepInEx keeps its
@@ -33,22 +35,28 @@ namespace RealisticInsuranceClient
         // collide with.
         public const string PluginGuid = "com.mybutthasarash.realisticinsurance";
         public const string PluginName = "Realistic Insurance (client)";
-        public const string PluginVersion = "0.2.2";
+        public const string PluginVersion = "0.3.0";
 
-        internal static ManualLogSource Log;
+        internal static ManualLogSource Logger;
 
-        private void Awake()
+        public override void Load()
         {
-            Log = Logger;
-            new Harmony(PluginGuid).PatchAll(typeof(DeathSnapshotPatch));
-            Log.LogInfo("[RealisticInsurance] client loaded");
+            Logger = Log;
+            new DeathSnapshotPatch().Enable();
+            Logger.LogInfo("[RealisticInsurance] client loaded");
         }
     }
 
-    internal static class DeathSnapshotPatch
+    /// <summary>SPT 5: patches go through ModulePatch (SPT disables mods that patch with [HarmonyPatch] / PatchAll).</summary>
+    internal sealed class DeathSnapshotPatch : SPTushonka.Reflection.Patching.ModulePatch
     {
-        [HarmonyPatch(typeof(Player), nameof(Player.OnDead))]
-        [HarmonyPostfix]
+        public DeathSnapshotPatch() : base(RealisticInsurancePlugin.PluginGuid)
+        {
+        }
+
+        protected override System.Reflection.MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(Player), nameof(Player.OnDead));
+
+        [SPTushonka.Reflection.Patching.PatchPostfix]
         // ReSharper disable once InconsistentNaming
         private static void AfterDeath(Player __instance)
         {
@@ -63,11 +71,12 @@ namespace RealisticInsuranceClient
                 var inventory = __instance.Profile?.InventoryInfo;
                 if (inventory == null)
                 {
-                    RealisticInsurancePlugin.Log.LogWarning("[RealisticInsurance] no inventory at death; the server will treat everything as looted.");
+                    RealisticInsurancePlugin.Logger.LogWarning("[RealisticInsurance] no inventory at death; the server will treat everything as looted.");
                     return;
                 }
 
-                var ids = inventory.AllRealPlayerItems
+                // IL2CPP: game enumerables are Il2CppSystem collections; LINQ needs a managed copy first.
+                var ids = inventory.AllRealPlayerItems.ToManagedList()
                     .Where(item => item != null)
                     .Select(item => item.Id.ToString())
                     .Where(id => !string.IsNullOrEmpty(id))
@@ -76,14 +85,14 @@ namespace RealisticInsuranceClient
 
                 Send(ids);
 
-                RealisticInsurancePlugin.Log.LogInfo(
+                RealisticInsurancePlugin.Logger.LogInfo(
                     $"[RealisticInsurance] death snapshot sent: {ids.Count} item(s) still on the body");
             }
             catch (Exception ex)
             {
                 // A failure here must never disturb the death sequence. The server
                 // simply falls back to treating the whole package as looted.
-                RealisticInsurancePlugin.Log.LogError("[RealisticInsurance] death snapshot failed: " + ex);
+                RealisticInsurancePlugin.Logger.LogError("[RealisticInsurance] death snapshot failed: " + ex);
             }
         }
 

@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>RealisticInsurance</AssemblyName>
     <RootNamespace>RealisticInsurance</RootNamespace>
-    <Version>0.2.2</Version>
+    <Version>0.3.0</Version>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <DeployToSPT Condition="'$(DeployToSPT)' == ''">false</DeployToSPT>
   </PropertyGroup>
@@ -76,7 +76,7 @@
     <PropertyGroup>
       <StagingDir>$(MSBuildProjectDirectory)\dist\staging</StagingDir>
       <ModStageDir>$(StagingDir)\SPT_Runtime\user\mods\RealisticInsurance</ModStageDir>
-      <ZipPath>$(MSBuildProjectDirectory)\dist\RealisticInsurance-$(Version)-SPT4.1.zip</ZipPath>
+      <ZipPath>$(MSBuildProjectDirectory)\dist\RealisticInsurance-$(Version)-SPT5.0.zip</ZipPath>
     </PropertyGroup>
     <RemoveDir Directories="$(StagingDir)" />
     <MakeDir Directories="$(ModStageDir)\config" />
